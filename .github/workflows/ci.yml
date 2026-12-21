@@ -35,14 +35,10 @@ jobs:
     name: Tests & SonarQube
     runs-on: ubuntu-26.04
     if: ${{ github.actor != 'dependabot[bot]' }}
+    permissions:
+      contents: read
+      id-token: write
     steps:
-      - name: Check for SonarQube token
-        id: sonar-check
-        run: |
-          if [ -z "${{ secrets.SONAR_TOKEN }}" ]; then
-            echo "skip=true" >> $GITHUB_OUTPUT
-          fi
-
       - name: Checkout code
         uses: actions/checkout@v7
         with:
@@ -65,11 +61,13 @@ jobs:
           token: ${{ secrets.QLTY_COVERAGE_TOKEN }}
           files: coverage/lcov.info
 
+      - name: Authenticate to SonarQube Cloud
+        if: (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: SonarSource/sonarqube-auth-action@b372e2c2930aadfcc4f4399446da1e12772709ad # v1.2.0
+
       - name: SonarQube Scan
-        if: steps.sonar-check.outputs.skip != 'true'
+        if: (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
         uses: SonarSource/sonarqube-scan-action@v8
-        env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
       - name: Upload coverage reports to Codecov
         uses: codecov/codecov-action@v7
